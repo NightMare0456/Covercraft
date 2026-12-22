@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>CoverCraft: Student Cover Page Maker</title>
+<meta name="claude:search" content="A cover page maker for students. Choose one of four designs, fill in course and student details, add a logo, preview the A4 page, and download it as PDF or Word. Works as an assignment or lab report front page generator.">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;700&family=Libre+Baskerville:wght@400;700&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root[data-theme=dark]{color-scheme:dark;--bg:#0f1623;--card:#192233;--ink:#e9edf5;--mute:#a3aec2;--line:#303c54;--acc:#9cc0ff;--on:#0c1424}
+:root[data-theme=green]{--bg:#dfe9e3;--card:#f1f6f2;--ink:#14261f;--mute:#4d6258;--line:#bfd0c5;--acc:#14533c}
+:root{color-scheme:light;--bg:#dde4ee;--card:#f3f5f9;--on:#fff;--ink:#101828;--mute:#4f5a6e;--line:#c3ccda;--acc:#14325c;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box}
+main>section{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:18px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 'Source Sans 3',system-ui,sans-serif}
+main{max-width:1100px;margin:auto;padding:28px 20px;display:grid;gap:40px;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}
+header{grid-column:1/-1;border-bottom:1px solid var(--line);padding-bottom:18px}
+h1{margin:0;font:700 2.1rem/1.15 'Libre Baskerville',Georgia,serif;color:var(--acc)}p{margin:8px 0 0;color:var(--mute)}
+h2{font:700 1.05rem 'Libre Baskerville',Georgia,serif;margin:28px 0 12px;padding-top:20px;border-top:1px solid var(--line)}
+h2:first-child{margin-top:0;padding:0;border:0}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+#designs{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:12px}
+#designs button{padding:0;border:0;background:none;color:var(--mute);font-size:.85rem}
+#designs canvas{margin:0 0 4px;border:1px solid var(--line);box-shadow:none}
+#designs button[aria-pressed=true]{background:none;color:var(--acc)}
+#designs button[aria-pressed=true] canvas{outline:3px solid var(--acc);outline-offset:1px}
+label{display:block;font-weight:600;font-size:.9rem;margin-bottom:12px}
+input{display:block;width:100%;margin-top:4px;padding:10px 12px;font:inherit;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:4px}
+input[type=color]{height:46px;padding:4px}
+button{font:inherit;font-weight:600;padding:9px 16px;border-radius:4px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button[aria-pressed=true],button.go{background:var(--acc);border-color:var(--acc);color:var(--on)}
+button.go{flex:1;padding:13px}
+:focus-visible{outline:3px solid #5b8def;outline-offset:2px}
+.view{position:sticky;top:12px}
+canvas{width:100%;height:auto;display:block;background:#fff;margin-bottom:14px}
+#c{box-shadow:0 2px 24px rgba(16,24,40,.16)}
+@media(max-width:760px){main{grid-template-columns:minmax(0,1fr)}.view{position:static}}
+</style>
+</head>
+<body>
+<main>
+<header><h1>CoverCraft</h1><p>Pick a design, type your details, then download your A4 cover page.</p><div class="row" id="themes" style="margin-top:12px"><button data-t="light">Blue grey</button><button data-t="green">Green</button><button data-t="dark">Dark</button></div></header>
+<section>
+<h2>Design</h2><div class="row" id="designs"></div>
+<h2>Submission boxes</h2><div class="row" id="boxes"></div>
+<h2>Text</h2><label>Font<select id="font" style="display:block;width:100%;margin-top:4px;padding:10px;font:inherit;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:4px"><option value="Source Sans 3">Source Sans</option><option value="Times New Roman">Times New Roman</option><option value="Arial">Arial</option><option value="Libre Baskerville">Baskerville</option><option value="Poppins">Poppins</option></select></label>
+<label>Font size<input type="range" id="fsize" min="0.8" max="1.25" step="0.05" value="1"></label>
+<h2>Colour</h2><label>Main colour<input type="color" id="color" value="#14325c"></label>
+<label>University or school logo (optional)<input type="file" id="logo" accept="image/png,image/jpeg"></label>
+<label>Logo size<input type="range" id="size" min="0.5" max="1.4" step="0.05" value="1"></label>
+<div id="form"></div>
+<button id="clear">Clear all details</button>
+</section>
+<section class="view">
+<canvas id="c" width="1240" height="1754" role="img" aria-label="Cover page preview"></canvas>
+<div class="row" style="margin-bottom:8px"><button id="move" aria-pressed="false">Move with touch</button><button id="minus">Smaller</button><button id="plus">Bigger</button><button id="reset">Reset positions</button></div>
+<div class="row"><button class="go" id="pdf">Download PDF</button><button class="go" id="word">Download Word</button></div>
+<p id="msg" role="status"></p>
+</section>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const fields=[['Cover page',[['uni','University or school name'],['dept','Department'],['type','Type (Assignment, Lab Report…)'],['title','Title or topic'],['course','Course name'],['code','Course code'],['date','Submission date']]],
+['Submitted to',[['tname','Teacher’s name'],['tpos','Designation'],['tdept','Teacher’s department']]],
+['Submitted by',[['sname','Student’s name'],['sid','Student ID or roll'],['batch','Batch or class'],['section','Section']]]];
+const sample={uni:'Your University Name',dept:'Department of Computer Science',type:'Assignment',title:'Write your topic here',course:'Course name',code:'CSE 101',date:'',tname:'Teacher’s name',tpos:'Lecturer',tdept:'Department name',sname:'Student name',sid:'000000',batch:'1st',section:'A'};
+const names=['Classic','Side band','Header','Minimal','Corners','Wave','Footer','Diagonal','Rules','Right band'];
+let design=0,logo=null,data={};
+try{data=JSON.parse(localStorage.getItem('cover')||'{}')||{}}catch(e){}
+const v=k=>(data[k]??'').trim();
+const any=()=>Object.values(data).some(x=>x.trim());
+const get=k=>any()?v(k):sample[k];
+const save=()=>{try{localStorage.setItem('cover',JSON.stringify(data))}catch(e){}};
+for(const [group,list] of fields){
+  const h=document.createElement('h2');h.textContent=group;$('form').append(h);
+  for(const [k,text] of list){
+    const l=document.createElement('label'),i=document.createElement('input');
+    l.textContent=text;i.value=data[k]||'';i.placeholder=sample[k];if(k==='date')i.type='date';
+    i.oninput=()=>{data[k]=i.value;save();draw()};l.append(i);$('form').append(l);
+  }
+}
+names.forEach((n,i)=>{const b=document.createElement('button');const t=document.createElement('canvas');t.width=186;t.height=263;t.setAttribute('aria-hidden','true');b.append(t,n);b.setAttribute('aria-pressed',i===0);
+  b.onclick=()=>{design=i;off={};sel=null;[...$('designs').children].forEach((x,j)=>x.setAttribute('aria-pressed',i===j));draw()};$('designs').append(b)});
+const niceDate=()=>{const d=get('date');return d?new Date(d+'T00:00').toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'}):''};
+const people=()=>[['Submitted to',[get('tname')&&'Name: '+get('tname'),get('tpos')&&'Designation: '+get('tpos'),get('tdept')&&'Department: '+get('tdept')]],['Submitted by',[get('sname')&&'Name: '+get('sname'),get('sid')&&'ID: '+get('sid'),get('batch')&&'Batch: '+get('batch'),get('section')&&'Section: '+get('section')]]].map(([h,a])=>[h,a.filter(Boolean)]);
+const courseLines=()=>[get('course')&&'Course: '+get('course'),get('code')&&'Course code: '+get('code')].filter(Boolean);
+const ctx=$('c').getContext('2d');
+function text(s,x,y,size,o={}){
+  if(!s)return y;
+  size*=$('fsize').value*fit;
+  ctx.font=`${o.b?700:400} ${size}px '${$('font').value}', sans-serif`;ctx.fillStyle=o.c||'#1d2430';ctx.textAlign=o.a||'center';
+  const max=o.w||960,lines=[''];
+  for(const word of s.split(/\s+/)){
+    let line=lines[lines.length-1];const next=line?line+' '+word:word;
+    if(ctx.measureText(next).width<=max){lines[lines.length-1]=next;continue}
+    if(line)lines.push('');
+    for(const ch of word){const t=lines[lines.length-1]+ch;if(ctx.measureText(t).width>max)lines.push(ch);else lines[lines.length-1]=t}
+  }
+  for(const l of lines){ctx.fillText(l,x,y);y+=size*1.3}
+  return y;
+}
+let off={},hit={},sel=null,move=false,boxStyle=0;
+function block(n,ax,ay,fn){
+  const o=off[n]||(off[n]={x:0,y:0,s:1});
+  ctx.save();ctx.translate(ax+o.x,ay+o.y);ctx.scale(o.s,o.s);const [x,y,w,h]=fn();ctx.restore();
+  hit[n]={x:ax+o.x+x*o.s,y:ay+o.y+y*o.s,w:w*o.s,h:h*o.s};
+}
+let fit=1,band=330;
+function draw(){
+  const low=()=>Math.max(...['to','by','date'].filter(k=>hit[k]).map(k=>hit[k].y+hit[k].h-off[k].y));
+  fit=1;band=330;paint();paint();
+  while(low()>1640&&fit>.55){fit-=.05;paint();paint()}
+}
+function paint(){
+  const col=$('color').value,W=1240,H=1754,d=design,left=d===3;hit={};
+  const rect=(x,y,w,h,c=col)=>{ctx.fillStyle=c;ctx.fillRect(x,y,w,h)};
+  const frame=(x,y,w,h,lw)=>{ctx.strokeStyle=col;ctx.lineWidth=lw;ctx.strokeRect(x,y,w,h)};
+  rect(0,0,W,H,'#fff');
+  let cx=620,w=960,y=150;
+  if(d===0){frame(50,50,W-100,H-100,9);frame(72,72,W-144,H-144,2)}
+  if(d===1){rect(0,0,150,H);rect(165,0,10,H);cx=695;w=900}
+  if(d===2)rect(0,0,W,band);
+  if(d===3){rect(110,100,180,14);cx=110;w=1000;y=180}
+  if(d===4){for(const [x,yy,a,b] of [[50,50,1,1],[W-50,50,-1,1],[50,H-50,1,-1],[W-50,H-50,-1,-1]]){rect(x,yy,230*a,22*b);rect(x,yy,22*a,230*b);rect(x+36*a,yy+36*b,150*a,4*b);rect(x+36*a,yy+36*b,4*a,150*b)}}
+  if(d===6){rect(0,0,W,14);rect(0,H-100,W,100);rect(0,H-118,W,8)}
+  if(d===7){ctx.fillStyle=col;for(const [x,y0,k] of [[W,0,-1],[0,H,1]]){for(const [al,n] of [[.25,230],[1,150]]){ctx.globalAlpha=al;ctx.beginPath();ctx.moveTo(x,y0);ctx.lineTo(x+n*k,y0);ctx.lineTo(x,y0-n*k);ctx.fill()}}ctx.globalAlpha=1}
+  if(d===8){for(const yy of [70,H-86]){rect(90,yy,W-180,16);rect(90,yy<100?98:yy-14,W-180,3)}y=180}
+  if(d===9){rect(W-70,0,70,H);rect(W-92,0,8,H);cx=575;w=920}
+  if(d===5){ctx.fillStyle=col;for(const [edge,dir] of [[0,1],[H,-1]]){for(const [alpha,k] of [[.3,1.5],[1,1]]){ctx.globalAlpha=alpha;ctx.beginPath();ctx.moveTo(0,edge);const m=dir<0?.55:1;ctx.lineTo(0,edge+dir*90*k*m);ctx.bezierCurveTo(400,edge+dir*190*k*m,800,edge,W,edge+dir*70*k*m);ctx.lineTo(W,edge);ctx.fill()}}ctx.globalAlpha=1;y=230}
+  const a=left?'left':'center',o={a,w},bx=left?0:-w/2;
+  let lw=0,lh=0;
+  if(logo){const s=Math.min(520/logo.width,260/logo.height)*$('size').value*fit;lw=logo.width*s;lh=logo.height*s}
+  if(d===2)y=band+30;
+  if(logo){block('logo',cx,y,()=>{const x=left?0:-lw/2;ctx.drawImage(logo,x,0,lw,lh);return [x,0,lw,lh]});y+=lh+40}
+  const headTop=d===2?60:y;
+  block('head',cx,headTop,()=>{let t=text(get('uni'),0,55,58,{...o,b:1,c:d===2?'#fff':col});t=text(get('dept'),0,t+4,34,{...o,c:d===2?'#fff':'#444'});return [bx,0,w,t-20]});
+  if(d===2){band=Math.max(330,hit.head.y+hit.head.h-off.head.y+30);y=Math.max(y,band+(logo?lh+70:60))-(logo?30:0)}
+  if(d!==2)y=hit.head.y+hit.head.h;
+  block('title',cx,y+50,()=>{let t=text(get('type'),0,44,44,{...o,b:1,c:col});t=text(get('title'),0,t+30,54,{...o,b:1})+40;for(const l of courseLines())t=text(l,0,t,32,o);return [bx,0,w,t-20]});
+  const top=Math.max(hit.title.y+hit.title.h+60,1070),stack=boxStyle===2;
+  const bw=stack?820:460,xs=d===1?[200,710]:d===9?[90,600]:[130,650];
+  people().forEach(([head,lines],i)=>{
+    const x=stack?cx-(left?0:bw/2):xs[i],yy=stack?top+i*245:top;
+    block(i?'by':'to',x,yy,()=>{
+      const h=stack?225:310;
+      if(boxStyle===0){rect(0,0,bw,70);frame(0,0,bw,h,3)}
+      if(boxStyle===1){ctx.globalAlpha=.1;rect(0,0,bw,h);ctx.globalAlpha=1;rect(0,0,10,h)}
+      if(boxStyle===2){frame(0,0,bw,h,3);ctx.lineWidth=1;ctx.strokeRect(8,8,bw-16,h-16)}
+      if(boxStyle===3)rect(0,0,bw,5);
+      text(head,30,48,34,{a:'left',b:1,c:boxStyle===0?'#fff':col,w:bw-50});
+      let t=115;for(const l of lines)t=text(l,30,t,stack?26:29,{a:'left',w:bw-50})-(stack?5:0);
+      return [0,0,bw,Math.max(h,t-20)];
+    });
+  });
+  if(niceDate())block('date',cx,Math.max(Math.max(hit.to.y+hit.to.h-off.to.y,hit.by.y+hit.by.h-off.by.y)+40,1570),()=>{text('Date of submission: '+niceDate(),0,30,30,o);return [left?0:-330,0,660,45]});
+  if(move&&sel&&hit[sel]){const r=hit[sel];ctx.setLineDash([14,10]);ctx.strokeStyle='#e0357a';ctx.lineWidth=4;ctx.strokeRect(r.x,r.y,r.w,r.h);ctx.setLineDash([])}
+}
+let dl=null;
+const ready=(async()=>{if(window.claude&&claude.use){dl=await claude.use('downloads');return true}return false})();
+async function save_(blob,filename){
+  if(await ready){
+    if(!dl){$('msg').textContent='Downloading isn’t available in this view. Sign in, or use the copy on your own website.';return}
+    await dl.save({filename,data:blob});
+  }else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
+  $('msg').textContent='Saved '+filename;
+}
+async function run(make,ext){
+  if(!any()){$('msg').textContent='Type your details first.';return}
+  $('msg').textContent='Preparing your file…';
+  try{await save_(await make(),'cover-page.'+ext)}catch(e){$('msg').textContent='The file was not saved. Please try again.'}
+}
+$('pdf').onclick=()=>run(async()=>{sel=null;draw();const p=new jspdf.jsPDF({unit:'mm',format:'a4'});p.addImage($('c').toDataURL('image/jpeg',.95),'JPEG',0,0,210,297);return p.output('blob')},'pdf');
+$('word').onclick=()=>run(async()=>{
+  const D=docx,col=$('color').value.slice(1),kids=[];
+  const P=(t,size,o={})=>new D.Paragraph({alignment:o.a||(design===3?'left':'center'),spacing:{before:Math.round((o.before||0)*(logo?.35:1)*($('fsize').value>1?.6:1)),after:120},children:[new D.TextRun({text:t,size:Math.round(size*$('fsize').value),bold:o.b,color:o.c,font:$('font').value==='Source Sans 3'?'Calibri':$('font').value})]});
+  if(logo){const s=Math.min(320/logo.width,160/logo.height)*$('size').value;kids.push(new D.Paragraph({alignment:design===3?'left':'center',children:[new D.ImageRun({data:await (await fetchData(logo.src)),transformation:{width:logo.width*s,height:logo.height*s}})]}))}
+  kids.push(P(get('uni'),48,{b:true,c:col}),P(get('dept'),28),P(get('type'),36,{b:true,c:col,before:900}),P(get('title'),44,{b:true}));
+  courseLines().forEach((l,i)=>kids.push(P(l,28,{before:i?0:400})));
+  const none={style:'none',size:0,color:'FFFFFF'},line={style:'single',size:12,color:col},cell=boxStyle===3?{top:line}:{top:line,bottom:line,left:line,right:line};
+  kids.push(P('',20,{before:1600}),new D.Table({width:{size:9000,type:'dxa'},columnWidths:[4500,4500],borders:{top:none,bottom:none,left:none,right:none,insideHorizontal:none,insideVertical:none},
+    rows:[new D.TableRow({children:people().map(([h,lines])=>new D.TableCell({borders:cell,margins:{top:100,bottom:100,left:150,right:150},width:{size:4500,type:'dxa'},children:[P(h,30,{b:true,c:col,a:'left'}),...lines.map(l=>P(l,26,{a:'left'}))]}))})]}));
+  if(niceDate())kids.push(P('Date of submission: '+niceDate(),26,{before:900}));
+  const edge={style:'double',size:18,color:col,space:24},band={style:'single',size:96,color:col,space:12};
+  const borders=design===0?{pageBorderTop:edge,pageBorderBottom:edge,pageBorderLeft:edge,pageBorderRight:edge}:design===1?{pageBorderLeft:band}:design===2?{pageBorderTop:band}:design===6?{pageBorderBottom:band}:design===8?{pageBorderTop:edge,pageBorderBottom:edge}:design===9?{pageBorderRight:band}:undefined;
+  return D.Packer.toBlob(new D.Document({sections:[{properties:{page:{size:{width:11906,height:16838},borders}},children:kids}]}));
+},'docx');
+function fetchData(url){const b=atob(url.split(',')[1]);return Uint8Array.from(b,c=>c.charCodeAt(0))}
+$('logo').onchange=e=>{const f=e.target.files[0];if(!f){logo=null;draw();return}
+  const r=new FileReader();r.onload=()=>{const i=new Image();i.onload=()=>{logo=i;draw()};i.src=r.result};r.readAsDataURL(f)};
+$('color').oninput=thumbs;
+$('fsize').oninput=draw;
+$('font').onchange=()=>{const f="40px '"+$('font').value+"'";Promise.all([document.fonts.load(f),document.fonts.load('700 '+f)]).then(thumbs,thumbs)};
+$('size').oninput=draw;
+$('clear').onclick=()=>{data={};save();document.querySelectorAll('#form input').forEach(i=>i.value='');draw()};
+['Title bar','Soft tint','Stacked','Lines'].forEach((n,i)=>{const b=document.createElement('button');b.textContent=n;b.setAttribute('aria-pressed',i===0);
+  b.onclick=()=>{boxStyle=i;off={};[...$('boxes').children].forEach((x,j)=>x.setAttribute('aria-pressed',i===j));draw()};$('boxes').append(b)});
+function thumbs(){const keep=[design,off,sel];sel=null;
+  [...$('designs').children].forEach((b,i)=>{design=i;off={};draw();b.firstChild.getContext('2d').drawImage($('c'),0,0,186,263)});
+  [design,off,sel]=keep;draw()}
+const setTheme=t=>{document.documentElement.dataset.theme=t;document.querySelectorAll('#themes button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===t))};
+let theme=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';
+try{theme=localStorage.getItem('theme')||theme}catch(e){}
+setTheme(theme);
+document.querySelectorAll('#themes button').forEach(b=>b.onclick=()=>{setTheme(b.dataset.t);try{localStorage.setItem('theme',b.dataset.t)}catch(e){}});
+const cv=$('c');let drag=null;
+const point=e=>{const r=cv.getBoundingClientRect();return [(e.clientX-r.left)*1240/r.width,(e.clientY-r.top)*1754/r.height]};
+cv.onpointerdown=e=>{if(!move)return;const [x,y]=point(e);sel=Object.keys(hit).reverse().find(k=>{const r=hit[k];return x>=r.x&&x<=r.x+r.w&&y>=r.y&&y<=r.y+r.h})||null;
+  if(sel){drag={x,y};cv.setPointerCapture(e.pointerId)}draw()};
+cv.onpointermove=e=>{if(!drag)return;const [x,y]=point(e);off[sel].x+=x-drag.x;off[sel].y+=y-drag.y;drag={x,y};draw()};
+cv.onpointerup=cv.onpointercancel=()=>{drag=null};
+$('move').onclick=()=>{move=!move;sel=null;cv.style.touchAction=move?'none':'auto';$('move').setAttribute('aria-pressed',move);$('msg').textContent=move?'Drag any item on the page. Tap one, then use Smaller or Bigger. Turn this off to scroll over the page.':'';draw()};
+const resize=k=>{if(!sel){$('msg').textContent='Turn on “Move with touch” and tap an item first.';return}off[sel].s=Math.min(2,Math.max(.5,off[sel].s*k));draw()};
+$('plus').onclick=()=>resize(1.1);$('minus').onclick=()=>resize(1/1.1);
+$('reset').onclick=()=>{off={};sel=null;draw()};
+draw();document.fonts.load("700 40px 'Source Sans 3'").then(draw,draw);document.fonts.ready.then(thumbs);thumbs();
+</script>
+</body>
+</html>
